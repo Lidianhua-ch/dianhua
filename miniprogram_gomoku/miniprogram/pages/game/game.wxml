@@ -4,6 +4,7 @@
   <view class="status-card">
     <view class="turn-stone {{current===1?'black':''}} {{current===2?'white':''}}"></view>
     <view class="status-text">{{statusText}}</view>
+    <view class="timer {{timeLeft<=10?'urgent':''}}">{{timeLeft}}s</view>
     <view class="room-tag" wx:if="{{mode==='online'}}">房 {{roomId}}</view>
   </view>
 

@@ -12,7 +12,9 @@ Page({
     showModal: false,
     modalTitle: '',
     modalDesc: '',
-    winPlayer: 0
+    winPlayer: 0,
+    timeLeft: 30,           // 当前玩家剩余秒数
+    TIME_LIMIT: 30          // 每方限时
   },
 
   onLoad(query) {
@@ -23,6 +25,36 @@ Page({
       roomId: query.roomId || ''
     });
     this._setupCanvas();
+    this._startTimer();
+  },
+
+  onUnload() {
+    this._stopTimer();
+  },
+
+  /* ---------- 每方计时 ---------- */
+  _startTimer() {
+    var self = this;
+    this._stopTimer();
+    this.setData({ timeLeft: this.data.TIME_LIMIT });
+    this._timer = setInterval(function () {
+      if (self.state.state !== 'playing') return;
+      var left = self.data.timeLeft - 1;
+      if (left <= 0) {
+        // 超时判负：当前玩家超时，对方获胜
+        self.setData({ timeLeft: 0 });
+        self._stopTimer();
+        var loser = self.state.current;
+        self.state.state = (loser === g.BLACK) ? 'whitewin' : 'blackwin';
+        self._syncUI();
+      } else {
+        self.setData({ timeLeft: left });
+      }
+    }, 1000);
+  },
+
+  _stopTimer() {
+    if (this._timer) { clearInterval(this._timer); this._timer = null; }
   },
 
   /* ---------- Canvas 绘制（type="2d" 新接口） ---------- */
@@ -157,6 +189,9 @@ Page({
     this._syncUI();
     this._draw();
     this._syncOnline(r, c);
+    // 换回合，重置计时器（若对局仍在进行）
+    if (this.state.state === 'playing') this._startTimer();
+    else this._stopTimer();
   },
 
   /* ---------- UI 状态同步 ---------- */
@@ -209,6 +244,7 @@ Page({
     this.state = g.initialState();
     this.setData({ showModal: false });
     this._syncUI();
+    this._startTimer(); // 重开重置计时
     var self = this;
     setTimeout(function () { self._setupCanvas(); }, 50);
   },
