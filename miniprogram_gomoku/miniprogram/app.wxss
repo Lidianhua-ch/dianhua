@@ -1,0 +1,44 @@
+/* 全局样式：中国风 · 宣纸底 + 墨黑 + 朱红 + 描金 */
+page {
+  --ink: #2b2b2b;
+  --paper: #f3ead8;
+  --paper-deep: #e9dcc2;
+  --cinnabar: #b03a2e;      /* 朱砂 */
+  --gold: #b08d57;          /* 描金 */
+  --wood: #8a6d3b;          /* 木质棋盘线 */
+  background: #f3ead8;
+  color: #2b2b2b;
+  font-family: "STKaiti", "KaiTi", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.container {
+  min-height: 100vh;
+  padding: 24rpx 32rpx 60rpx;
+  background:
+    radial-gradient(circle at 15% 8%, rgba(176,141,87,.10), transparent 40%),
+    radial-gradient(circle at 85% 90%, rgba(176,58,46,.06), transparent 45%),
+    #f3ead8;
+}
+
+/* 印章按钮 */
+.btn-seal {
+  display: block;
+  margin: 24rpx auto;
+  width: 460rpx;
+  padding: 26rpx 0;
+  text-align: center;
+  font-size: 34rpx;
+  letter-spacing: 8rpx;
+  color: #f3ead8;
+  background: linear-gradient(180deg, #c04538, #9c3226);
+  border-radius: 12rpx;
+  border: 2rpx solid #8a2a20;
+  box-shadow: 0 6rpx 14rpx rgba(140,40,30,.35), inset 0 0 0 4rpx rgba(243,234,216,.25);
+}
+.btn-seal.ghost {
+  color: #6b5636;
+  background: transparent;
+  border: 2rpx solid #b08d57;
+  box-shadow: none;
+}
+.btn-seal:active { opacity: .85; transform: scale(.98); }

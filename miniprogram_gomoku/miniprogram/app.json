@@ -1,0 +1,15 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/game/game"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#f3ead8",
+    "navigationBarTitleText": "五子棋",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f3ead8",
+    "backgroundTextStyle": "dark"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

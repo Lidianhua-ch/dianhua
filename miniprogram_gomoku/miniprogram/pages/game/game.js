@@ -1,0 +1,234 @@
+// pages/game/game.js
+var g = require('../../utils/gomoku.js');
+
+Page({
+  data: {
+    mode: 'local',          // local | online
+    roomId: '',
+    current: g.BLACK,
+    statusText: '黑方回合，请落子',
+    scoreBlack: 0,
+    scoreWhite: 0,
+    showModal: false,
+    modalTitle: '',
+    modalDesc: '',
+    winPlayer: 0
+  },
+
+  onLoad(query) {
+    this.state = g.initialState();
+    this.geometry = { padding: 0, cell: 0, px: 0, py: 0 };
+    this.setData({
+      mode: query.mode || 'local',
+      roomId: query.roomId || ''
+    });
+    this._setupCanvas();
+  },
+
+  /* ---------- Canvas 绘制（type="2d" 新接口） ---------- */
+  _setupCanvas() {
+    var query = wx.createSelectorQuery();
+    query.select('#board').fields({ node: true, size: true }).exec((res) => {
+      var info = res[0];
+      if (!info || !info.node) return;
+      var canvas = info.node;
+      var ctx = canvas.getContext('2d');
+      var dpr = wx.getWindowInfo().pixelRatio;
+      var cssSize = info.width; // 由 wxss 决定
+      canvas.width = cssSize * dpr;
+      canvas.height = cssSize * dpr;
+      ctx.scale(dpr, dpr);
+
+      this.canvas = canvas;
+      this.ctx = ctx;
+      this.cssSize = cssSize;
+
+      // 几何参数：绘制与命中共用同一套（单源）
+      this.geometry.padding = cssSize / (g.SIZE + 1);
+      this.geometry.cell = (cssSize - 2 * this.geometry.padding) / (g.SIZE - 1);
+      this.geometry.px = this.geometry.padding;
+      this.geometry.py = this.geometry.padding;
+
+      this._draw();
+    });
+  },
+
+  _draw() {
+    if (!this.ctx) return;
+    var ctx = this.ctx;
+    var S = this.cssSize;
+    var line = this.geometry.cell;
+    var px = this.geometry.px;
+    var py = this.geometry.py;
+    var board = this.state.board;
+
+    ctx.clearRect(0, 0, S, S);
+
+    // 网格线
+    ctx.strokeStyle = '#5c4326';
+    ctx.lineWidth = 1;
+    for (var i = 0; i < g.SIZE; i++) {
+      var p = px + i * line;
+      ctx.beginPath(); ctx.moveTo(px, p); ctx.lineTo(px + (g.SIZE - 1) * line, p); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(p, py); ctx.lineTo(p, py + (g.SIZE - 1) * line); ctx.stroke();
+    }
+
+    // 星位
+    var stars = [[3,3],[3,11],[11,3],[11,11],[7,7]];
+    ctx.fillStyle = '#3a2a14';
+    for (i = 0; i < stars.length; i++) {
+      ctx.beginPath();
+      ctx.arc(px + stars[i][1] * line, py + stars[i][0] * line, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 棋子
+    var radius = line * 0.42;
+    for (var r = 0; r < g.SIZE; r++) {
+      for (var c = 0; c < g.SIZE; c++) {
+        var v = board[r][c];
+        if (v === g.EMPTY) continue;
+        this._drawStone(r, c, v, radius);
+      }
+    }
+
+    // 最后一手红圈
+    if (this.state.history.length > 0) {
+      var last = this.state.history[this.state.history.length - 1];
+      ctx.strokeStyle = '#b03a2e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px + last.c * line, py + last.r * line, radius * 0.45, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 获胜连线高亮
+    if (this.state.winLine) {
+      ctx.strokeStyle = '#b03a2e';
+      ctx.lineWidth = 3;
+      for (i = 0; i < this.state.winLine.length; i++) {
+        var cell = this.state.winLine[i];
+        ctx.beginPath();
+        ctx.arc(px + cell.c * line, py + cell.r * line, radius + 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  },
+
+  _drawStone(r, c, player, radius) {
+    var ctx = this.ctx;
+    var x = this.geometry.px + c * this.geometry.cell;
+    var y = this.geometry.py + r * this.geometry.cell;
+    var grad = ctx.createRadialGradient(x - radius*0.35, y - radius*0.35, radius*0.1, x, y, radius);
+    if (player === g.BLACK) { grad.addColorStop(0, '#666'); grad.addColorStop(1, '#000'); }
+    else { grad.addColorStop(0, '#fff'); grad.addColorStop(1, '#d8d8d8'); }
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    if (player === g.WHITE) { ctx.strokeStyle = '#bbb'; ctx.lineWidth = 1; ctx.stroke(); }
+  },
+
+  /* ---------- 交互：点击落子 ---------- */
+  onBoardTap(e) {
+    if (this.state.state !== 'playing') return; // 结束后禁止落子
+    var touch = e.touches[0];
+    var px = touch.x; // canvas 坐标系（type=2d 时为相对画布）
+    var py = touch.y;
+
+    var c = Math.round((px - this.geometry.px) / this.geometry.cell);
+    var r = Math.round((py - this.geometry.py) / this.geometry.cell);
+    if (r < 0 || r >= g.SIZE || c < 0 || c >= g.SIZE) return;
+
+    if (!g.canPlace(this.state.board, r, c)) {
+      wx.showToast({ title: '此处已有棋子', icon: 'none' });
+      return;
+    }
+
+    var next = g.applyMove(this.state, r, c, this.state.current);
+    if (!next) return;
+    this.state = next;
+
+    this._syncUI();
+    this._draw();
+    this._syncOnline(r, c);
+  },
+
+  /* ---------- UI 状态同步 ---------- */
+  _syncUI() {
+    var s = this.state.state;
+    var statusText;
+    if (s === 'playing') {
+      statusText = this.state.current === g.BLACK ? '黑方回合，请落子' : '白方回合，请落子';
+    } else if (s === 'blackwin') {
+      statusText = '黑方获胜！';
+    } else if (s === 'whitewin') {
+      statusText = '白方获胜！';
+    } else {
+      statusText = '平局，棋盘已满';
+    }
+
+    var data = { current: this.state.current, statusText: statusText, showModal: false };
+
+    if (s === 'blackwin' || s === 'whitewin') {
+      var winPlayer = s === 'blackwin' ? g.BLACK : g.WHITE;
+      if (winPlayer === g.BLACK) this.setData({ scoreBlack: this.data.scoreBlack + 1 });
+      else this.setData({ scoreWhite: this.data.scoreWhite + 1 });
+      data.winPlayer = winPlayer;
+      data.modalTitle = (winPlayer === g.BLACK ? '黑方' : '白方') + '获胜';
+      data.modalDesc = '恭喜连成五子';
+      data.showModal = true;
+    } else if (s === 'draw') {
+      data.winPlayer = 0;
+      data.modalTitle = '平局';
+      data.modalDesc = '棋盘已满，不分胜负';
+      data.showModal = true;
+    }
+
+    this.setData(data);
+  },
+
+  /* ---------- 悔棋 / 重开 ---------- */
+  onUndo() {
+    var next = g.undoMove(this.state);
+    if (!next) { wx.showToast({ title: '没有可悔的棋', icon: 'none' }); return; }
+    this.state = next;
+    this.setData({ showModal: false });
+    this._syncUI();
+    this._draw();
+  },
+
+  onRestart() {
+    this.state = g.initialState();
+    this.setData({ showModal: false });
+    this._syncUI();
+    this._draw();
+  },
+
+  /* ---------- 联机同步（云开发） ---------- */
+  _syncOnline(r, c) {
+    if (this.data.mode !== 'online') return;
+    // 将落子写入房间，另一方通过 watch 监听变更后调用 _applyRemoteMove
+    wx.cloud.callFunction({
+      name: 'move',
+      data: { roomId: this.data.roomId, r: r, c: c, player: this.state.current === g.BLACK ? 2 : 1 }
+    }).catch(() => {});
+  },
+
+  // 供联机监听回调：应用远端落子
+  applyRemoteMove(r, c, player) {
+    var next = g.applyMove(this.state, r, c, player);
+    if (!next) return;
+    this.state = next;
+    this._syncUI();
+    this._draw();
+  },
+
+  /* ---------- 分享邀请好友 ---------- */
+  onShareAppMessage() {
+    return {
+      title: '来和我下一盘五子棋（中国风）',
+      path: '/pages/index/index?roomId=' + this.data.roomId
+    };
+  }
+});

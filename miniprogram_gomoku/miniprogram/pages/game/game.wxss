@@ -1,0 +1,55 @@
+/* 对局页：中国风棋盘与卡片 */
+.status-card {
+  margin: 10rpx 8rpx 0;
+  padding: 22rpx 28rpx;
+  background: #fffdf6;
+  border: 1rpx solid #e0cfa5;
+  border-radius: 14rpx;
+  display: flex; align-items: center; gap: 16rpx;
+  box-shadow: 0 4rpx 12rpx rgba(138,109,59,.12);
+}
+.turn-stone {
+  width: 36rpx; height: 36rpx; border-radius: 50%;
+}
+.turn-stone.black { background: radial-gradient(circle at 35% 30%, #666, #000 70%); }
+.turn-stone.white { background: radial-gradient(circle at 35% 30%, #fff, #ddd 80%); border: 1rpx solid #bbb; }
+.status-text { flex: 1; font-size: 30rpx; letter-spacing: 2rpx; color: #2b2b2b; }
+.room-tag { font-size: 22rpx; color: #b03a2e; border: 1rpx solid #b03a2e; padding: 4rpx 12rpx; border-radius: 8rpx; }
+
+.board-wrap {
+  margin: 20rpx 8rpx 0; padding: 16rpx;
+  background: linear-gradient(180deg, #a9814b, #8a6d3b);
+  border-radius: 16rpx;
+  box-shadow: 0 8rpx 20rpx rgba(90,60,20,.35);
+}
+#board { width: 100%; }
+
+.score-bar {
+  margin: 20rpx 8rpx 0; padding: 18rpx 28rpx;
+  background: #fffdf6; border: 1rpx solid #e0cfa5; border-radius: 12rpx;
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 28rpx; color: #6b5636;
+}
+.side { display: flex; align-items: center; gap: 10rpx; }
+.dot { width: 20rpx; height: 20rpx; border-radius: 50%; display: inline-block; }
+.dot.b { background: #111; }
+.dot.w { background: #fff; border: 1rpx solid #bbb; }
+.num { font-weight: 700; color: #2b2b2b; }
+.vs { color: #b08d57; letter-spacing: 4rpx; }
+
+.actions { margin: 24rpx 8rpx 0; display: flex; gap: 16rpx; }
+.btn-seal.small { width: auto; flex: 1; margin: 0; padding: 20rpx 0; font-size: 28rpx; letter-spacing: 3rpx; }
+
+.overlay {
+  position: fixed; inset: 0; background: rgba(30,20,10,.55);
+  display: flex; align-items: center; justify-content: center; z-index: 99;
+}
+.modal {
+  width: 560rpx; background: #fffdf6; border: 2rpx solid #b08d57; border-radius: 18rpx;
+  padding: 48rpx 32rpx 36rpx; text-align: center;
+}
+.m-stone { width: 72rpx; height: 72rpx; border-radius: 50%; margin: 0 auto 20rpx; }
+.m-stone.b { background: radial-gradient(circle at 35% 30%, #666, #000 70%); }
+.m-stone.w { background: radial-gradient(circle at 35% 30%, #fff, #ddd 80%); border: 1rpx solid #ccc; }
+.m-title { font-size: 40rpx; letter-spacing: 6rpx; color: #b03a2e; }
+.m-desc { margin: 12rpx 0 30rpx; font-size: 26rpx; color: #8a6d3b; }

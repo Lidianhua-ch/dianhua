@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>五子棋 · 双人对战</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    background: #ececec;
+    display: flex; justify-content: center; align-items: flex-start;
+    min-height: 100vh;
+  }
+  .app {
+    width: 100%; max-width: 480px;
+    background: #f7f7f7; min-height: 100vh;
+    display: flex; flex-direction: column;
+    box-shadow: 0 0 24px rgba(0,0,0,.08);
+  }
+  /* 顶部标题 */
+  .header {
+    padding: 18px 16px 10px; text-align: center; background: #f7f7f7;
+  }
+  .header h1 { font-size: 22px; color: #222; letter-spacing: 4px; }
+  .header p { font-size: 12px; color: #999; margin-top: 4px; letter-spacing: 2px; }
+
+  /* 状态栏：当前回合 */
+  .status-bar {
+    margin: 8px 16px 0; padding: 10px 14px;
+    background: #fff; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.05);
+  }
+  .turn-stone {
+    width: 22px; height: 22px; border-radius: 50%;
+    box-shadow: inset -2px -2px 4px rgba(0,0,0,.35);
+    transition: background .25s;
+  }
+  .turn-stone.black { background: radial-gradient(circle at 35% 30%, #555, #000 70%); }
+  .turn-stone.white { background: radial-gradient(circle at 35% 30%, #fff, #ddd 80%); border: 1px solid #ccc; }
+  .status-text { font-size: 15px; color: #333; font-weight: 600; }
+
+  /* 棋盘区 */
+  .board-wrap {
+    margin: 12px 16px 0; padding: 12px;
+    background: #fff; border-radius: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.05);
+  }
+  #board { display: block; width: 100%; touch-action: manipulation; cursor: pointer; }
+
+  /* 战绩 */
+  .score-bar {
+    margin: 12px 16px 0; padding: 10px 14px;
+    background: #fff; border-radius: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; color: #666; box-shadow: 0 1px 4px rgba(0,0,0,.05);
+  }
+  .score-bar .side { display: flex; align-items: center; gap: 6px; }
+  .score-bar .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .score-bar .dot.b { background: #111; }
+  .score-bar .dot.w { background: #fff; border: 1px solid #bbb; }
+  .score-bar .num { font-weight: 700; color: #222; font-size: 16px; min-width: 18px; text-align: center; }
+
+  /* 操作按钮 */
+  .actions {
+    margin: 12px 16px 24px; display: flex; gap: 10px;
+  }
+  .btn {
+    flex: 1; padding: 13px 0; border: none; border-radius: 10px;
+    font-size: 15px; font-weight: 600; letter-spacing: 2px;
+    background: #fff; color: #333; box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    cursor: pointer; transition: transform .08s, opacity .2s;
+  }
+  .btn:active { transform: scale(.96); opacity: .85; }
+  .btn.primary { background: #3a7bd5; color: #fff; }
+
+  /* 胜负弹窗 */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    display: none; align-items: center; justify-content: center; z-index: 100;
+  }
+  .overlay.show { display: flex; animation: fadeIn .2s; }
+  .modal {
+    width: 78%; max-width: 300px; background: #fff; border-radius: 16px;
+    padding: 28px 20px 20px; text-align: center; animation: pop .25s;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .modal .m-stone { width: 44px; height: 44px; border-radius: 50%; margin: 0 auto 12px; }
+  .modal .m-stone.b { background: radial-gradient(circle at 35% 30%, #555, #000 70%); }
+  .modal .m-stone.w { background: radial-gradient(circle at 35% 30%, #fff, #ddd 80%); border: 1px solid #ccc; }
+  .modal h2 { font-size: 20px; color: #222; margin-bottom: 6px; letter-spacing: 2px; }
+  .modal p { font-size: 13px; color: #999; margin-bottom: 18px; }
+  .modal .btn { width: 100%; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>五子棋</h1>
+    <p>GOMOKU · 双人对战</p>
+  </div>
+
+  <div class="status-bar">
+    <span class="turn-stone black" id="turnStone"></span>
+    <span class="status-text" id="statusText">黑方回合，请落子</span>
+  </div>
+
+  <div class="board-wrap">
+    <canvas id="board"></canvas>
+  </div>
+
+  <div class="score-bar">
+    <span class="side"><span class="dot b"></span>黑方<span class="num" id="scoreBlack">0</span></span>
+    <span style="color:#ccc">VS</span>
+    <span class="side">白方<span class="num" id="scoreWhite">0</span><span class="dot w"></span></span>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="btnUndo">悔棋</button>
+    <button class="btn primary" id="btnRestart">重新开始</button>
+    <button class="btn" id="btnSound">音效：开</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="m-stone" id="mStone"></div>
+    <h2 id="mTitle">黑方获胜</h2>
+    <p id="mDesc">恭喜黑方连成五子</p>
+    <button class="btn primary" id="btnAgain">再来一局</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ========== 常量与状态 ========== */
+  var SIZE = 15;                 // 15×15 棋盘
+  var EMPTY = 0, BLACK = 1, WHITE = 2;
+
+  var canvas = document.getElementById('board');
+  var ctx = canvas.getContext('2d');
+
+  var board = [];                // 棋盘矩阵
+  var history = [];              // 落子历史栈 {r, c, player}
+  var current = BLACK;           // 当前执子方
+  var state = 'playing';         // playing | blackwin | whitewin | draw
+  var winLine = null;            // 获胜五连坐标列表
+  var scores = { black: 0, white: 0 };
+  var soundOn = true;
+  var geometry = { padding: 0, cell: 0, px: 0, py: 0 }; // 绘制几何参数
+
+  /* ========== 棋盘初始化 ========== */
+  function resetBoard() {
+    board = [];
+    for (var r = 0; r < SIZE; r++) {
+      var row = [];
+      for (var c = 0; c < SIZE; c++) row.push(EMPTY);
+      board.push(row);
+    }
+    history = [];
+    current = BLACK;
+    state = 'playing';
+    winLine = null;
+    hideOverlay();
+    updateStatus();
+    draw();
+  }
+
+  /* ========== 尺寸自适应 ========== */
+  function resize() {
+    var wrapWidth = canvas.parentElement.clientWidth - 24; // 减去 padding
+    var cssSize = Math.max(240, wrapWidth);
+    var dpr = window.devicePixelRatio || 1;
+
+    canvas.style.width = cssSize + 'px';
+    canvas.style.height = cssSize + 'px';
+    canvas.width = Math.round(cssSize * dpr);
+    canvas.height = Math.round(cssSize * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // 几何参数：四周留 padding，使最外层线距边缘半个格子
+    geometry.padding = cssSize / (SIZE + 1);
+    geometry.cell = (cssSize - 2 * geometry.padding) / (SIZE - 1);
+    geometry.px = geometry.padding;   // 第一个交叉点 x
+    geometry.py = geometry.padding;   // 第一个交叉点 y
+
+    draw();
+  }
+
+  /* ========== 绘制 ========== */
+  function draw() {
+    var w = canvas.style.width;
+    var cssSize = parseFloat(w);
+    ctx.clearRect(0, 0, cssSize, cssSize);
+
+    var i, r, c, player;
+    var line = geometry.cell;
+    var px = geometry.px, py = geometry.py;
+
+    // 网格线
+    ctx.strokeStyle = '#b58b4a';
+    ctx.lineWidth = 1;
+    for (i = 0; i < SIZE; i++) {
+      var p = px + i * line;
+      ctx.beginPath();
+      ctx.moveTo(px, p); ctx.lineTo(px + (SIZE - 1) * line, p); // 竖线? no: 横线
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p, py); ctx.lineTo(p, py + (SIZE - 1) * line); // 竖线
+      ctx.stroke();
+    }
+
+    // 星位 (天元 + 四星)
+    var stars = [[3,3],[3,11],[11,3],[11,11],[7,7]];
+    ctx.fillStyle = '#8a6d3b';
+    for (i = 0; i < stars.length; i++) {
+      ctx.beginPath();
+      ctx.arc(px + stars[i][1] * line, py + stars[i][0] * line, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 棋子
+    var radius = line * 0.42;
+    for (r = 0; r < SIZE; r++) {
+      for (c = 0; c < SIZE; c++) {
+        if (!board[r]) continue;
+        player = board[r][c];
+        if (player === EMPTY) continue;
+        drawStone(r, c, player, radius);
+      }
+    }
+
+    // 最后一手标记
+    if (history.length > 0) {
+      var last = history[history.length - 1];
+      ctx.strokeStyle = '#e64340';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px + last.c * line, py + last.r * line, radius * 0.45, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 获胜五连高亮
+    if (winLine) {
+      ctx.strokeStyle = '#e64340';
+      ctx.lineWidth = 3;
+      for (i = 0; i < winLine.length; i++) {
+        var cell = winLine[i];
+        ctx.beginPath();
+        ctx.arc(px + cell.c * line, py + cell.r * line, radius + 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawStone(r, c, player, radius) {
+    var x = geometry.px + c * geometry.cell;
+    var y = geometry.py + r * geometry.cell;
+    var g = ctx.createRadialGradient(x - radius * 0.35, y - radius * 0.35, radius * 0.1, x, y, radius);
+    if (player === BLACK) {
+      g.addColorStop(0, '#666'); g.addColorStop(1, '#000');
+    } else {
+      g.addColorStop(0, '#fff'); g.addColorStop(1, '#d8d8d8');
+    }
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.shadowColor = 'rgba(0,0,0,.25)';
+    ctx.shadowBlur = 2;
+    ctx.shadowOffsetY = 1.5;
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    if (player === WHITE) {
+      ctx.strokeStyle = '#ccc';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  /* ========== 落子 ========== */
+  function placeStone(r, c) {
+    if (state !== 'playing') return;          // 结束后禁止落子
+    if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return; // 越界拦截
+    if (board[r][c] !== EMPTY) {              // 重复落子拦截
+      beep(120, 0.08);
+      return;
+    }
+
+    board[r][c] = current;
+    history.push({ r: r, c: c, player: current });
+    beep(500, 0.06);
+
+    // 胜负判定
+    var line = checkWin(r, c, current);
+    if (line) {
+      winLine = line;
+      state = (current === BLACK) ? 'blackwin' : 'whitewin';
+      if (current === BLACK) scores.black++; else scores.white++;
+      updateScore();
+      updateStatus();
+      draw();
+      setTimeout(function () { showWinModal(current); }, 350);
+      winChime();
+      return;
+    }
+
+    // 平局判定：棋盘下满
+    if (history.length === SIZE * SIZE) {
+      state = 'draw';
+      updateStatus();
+      draw();
+      setTimeout(function () { showDrawModal(); }, 350);
+      return;
+    }
+
+    // 轮换
+    current = (current === BLACK) ? WHITE : BLACK;
+    updateStatus();
+    draw();
+  }
+
+  /* 五连判定：以 (r,c) 为中心，四个方向双向统计同色连子 */
+  function checkWin(r, c, player) {
+    var dirs = [[0,1],[1,0],[1,1],[1,-1]];
+    for (var d = 0; d < dirs.length; d++) {
+      var dr = dirs[d][0], dc = dirs[d][1];
+      var cells = [{ r: r, c: c }];
+
+      // 正方向
+      var i = 1;
+      while (true) {
+        var nr = r + dr * i, nc = c + dc * i;
+        if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) break;
+        if (board[nr][nc] !== player) break;
+        cells.push({ r: nr, c: nc });
+        i++;
+      }
+      // 反方向
+      i = 1;
+      while (true) {
+        var rr = r - dr * i, rc2 = c - dc * i;
+        if (rr < 0 || rr >= SIZE || rc2 < 0 || rc2 >= SIZE) break;
+        if (board[rr][rc2] !== player) break;
+        cells.push({ r: rr, c: rc2 });
+        i++;
+      }
+
+      if (cells.length >= 5) return cells;
+    }
+    return null;
+  }
+
+  /* ========== 悔棋 ========== */
+  function undo() {
+    if (history.length === 0) { beep(120, 0.08); return; }
+    var last = history.pop();
+    board[last.r][last.c] = EMPTY;
+    // 若游戏已结束，悔棋后恢复到落子前状态并继续对局
+    state = 'playing';
+    winLine = null;
+    // 撤销一步后，回合回到上一步的落子方
+    current = last.player;
+    hideOverlay();
+    updateStatus();
+    draw();
+    beep(350, 0.05);
+  }
+
+  /* ========== UI 更新 ========== */
+  function updateStatus() {
+    var stone = document.getElementById('turnStone');
+    var text = document.getElementById('statusText');
+    if (state === 'playing') {
+      if (current === BLACK) {
+        stone.className = 'turn-stone black';
+        text.textContent = '黑方回合，请落子';
+      } else {
+        stone.className = 'turn-stone white';
+        text.textContent = '白方回合，请落子';
+      }
+    } else if (state === 'blackwin') {
+      text.textContent = '黑方获胜！';
+    } else if (state === 'whitewin') {
+      text.textContent = '白方获胜！';
+    } else if (state === 'draw') {
+      text.textContent = '平局，棋盘已满';
+    }
+  }
+
+  function updateScore() {
+    document.getElementById('scoreBlack').textContent = scores.black;
+    document.getElementById('scoreWhite').textContent = scores.white;
+  }
+
+  function showWinModal(player) {
+    var mStone = document.getElementById('mStone');
+    var mTitle = document.getElementById('mTitle');
+    var mDesc = document.getElementById('mDesc');
+    mStone.className = 'm-stone ' + (player === BLACK ? 'b' : 'w');
+    mTitle.textContent = (player === BLACK ? '黑方' : '白方') + '获胜';
+    mDesc.textContent = '恭喜连成五子';
+    document.getElementById('overlay').classList.add('show');
+  }
+
+  function showDrawModal() {
+    var mStone = document.getElementById('mStone');
+    var mTitle = document.getElementById('mTitle');
+    var mDesc = document.getElementById('mDesc');
+    mStone.className = 'm-stone w';
+    mTitle.textContent = '平局';
+    mDesc.textContent = '棋盘已满，不分胜负';
+    document.getElementById('overlay').classList.add('show');
+  }
+
+  function hideOverlay() {
+    document.getElementById('overlay').classList.remove('show');
+  }
+
+  /* ========== 音效（WebAudio 轻提示音） ========== */
+  var audioCtx = null;
+  function beep(freq, dur) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + dur);
+    } catch (e) { /* 音频不可用时静默 */ }
+  }
+  function winChime() {
+    beep(660, 0.15);
+    setTimeout(function () { beep(880, 0.2); }, 160);
+  }
+
+  /* ========== 事件：点击落子 ========== */
+  function onTap(e) {
+    var rect = canvas.getBoundingClientRect();
+    var clientX, clientY;
+    if (e.touches && e.touches.length > 0) {
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else {
+      clientX = e.clientX;
+      clientY = e.clientY;
+    }
+    var x = clientX - rect.left;
+    var y = clientY - rect.top;
+
+    // 几何逆映射：找最近交叉点
+    var c = Math.round((x - geometry.px) / geometry.cell);
+    var r = Math.round((y - geometry.py) / geometry.cell);
+
+    // 允许点在线附近一定范围（半格内），超出则按越界忽略
+    if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return;
+    placeStone(r, c);
+  }
+
+  canvas.addEventListener('click', onTap);
+  canvas.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    onTap(e);
+  }, { passive: false });
+
+  /* ========== 按钮事件 ========== */
+  document.getElementById('btnUndo').addEventListener('click', undo);
+  document.getElementById('btnRestart').addEventListener('click', function () {
+    resetBoard();
+    beep(440, 0.06);
+  });
+  document.getElementById('btnAgain').addEventListener('click', function () {
+    resetBoard();
+  });
+  document.getElementById('btnSound').addEventListener('click', function () {
+    soundOn = !soundOn;
+    this.textContent = soundOn ? '音效：开' : '音效：关';
+    if (soundOn) beep(500, 0.06);
+  });
+
+  /* 窗口尺寸变化时重绘 */
+  window.addEventListener('resize', resize);
+
+  /* 启动 */
+  resetBoard();   // 先初始化棋盘数据，再计算尺寸并绘制
+  resize();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!--pages/game/game-->
+<view class="container">
+  <!-- 状态栏 -->
+  <view class="status-card">
+    <view class="turn-stone {{current===1?'black':''}} {{current===2?'white':''}}"></view>
+    <view class="status-text">{{statusText}}</view>
+    <view class="room-tag" wx:if="{{mode==='online'}}">房 {{roomId}}</view>
+  </view>
+
+  <!-- 棋盘 -->
+  <view class="board-wrap">
+    <canvas type="2d" id="board" bindtouchstart="onBoardTap"></canvas>
+  </view>
+
+  <!-- 战绩 -->
+  <view class="score-bar">
+    <view class="side"><view class="dot b"></view>黑 <text class="num">{{scoreBlack}}</text></view>
+    <view class="vs">VS</view>
+    <view class="side">白 <text class="num">{{scoreWhite}}</text><view class="dot w"></view></view>
+  </view>
+
+  <!-- 操作按钮 -->
+  <view class="actions">
+    <button class="btn-seal ghost small" bindtap="onUndo">悔棋</button>
+    <button class="btn-seal small" bindtap="onRestart">重新开始</button>
+    <button class="btn-seal ghost small" open-type="share">邀请好友</button>
+  </view>
+
+  <!-- 结束弹窗 -->
+  <view class="overlay {{showModal?'show':''}}" wx:if="{{showModal}}">
+    <view class="modal">
+      <view class="m-stone {{winPlayer===1?'b':''}} {{winPlayer===2?'w':''}}"></view>
+      <view class="m-title">{{modalTitle}}</view>
+      <view class="m-desc">{{modalDesc}}</view>
+      <button class="btn-seal small" bindtap="onRestart">再来一局</button>
+    </view>
+  </view>
+</view>
