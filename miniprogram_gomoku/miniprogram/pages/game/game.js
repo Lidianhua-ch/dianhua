@@ -200,14 +200,17 @@ Page({
     this.state = next;
     this.setData({ showModal: false });
     this._syncUI();
-    this._draw();
+    // 弹窗曾隐藏 canvas，重开/悔棋后需重新挂载并初始化 canvas
+    var self = this;
+    setTimeout(function () { self._setupCanvas(); }, 50);
   },
 
   onRestart() {
     this.state = g.initialState();
     this.setData({ showModal: false });
     this._syncUI();
-    this._draw();
+    var self = this;
+    setTimeout(function () { self._setupCanvas(); }, 50);
   },
 
   /* ---------- 联机同步（云开发） ---------- */

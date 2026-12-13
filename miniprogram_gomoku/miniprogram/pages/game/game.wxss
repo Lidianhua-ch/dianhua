@@ -28,6 +28,11 @@
   height: 654rpx;     /* 与宽度一致，保证正方形 */
   margin: 0 auto;
 }
+.board-placeholder {
+  width: 654rpx; height: 654rpx; margin: 0 auto;
+  background: radial-gradient(circle at 50% 40%, #b8945a, #8a6d3b);
+  border-radius: 8rpx;
+}
 
 .score-bar {
   margin: 20rpx 8rpx 0; padding: 18rpx 28rpx;

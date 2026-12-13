@@ -7,9 +7,10 @@
     <view class="room-tag" wx:if="{{mode==='online'}}">房 {{roomId}}</view>
   </view>
 
-  <!-- 棋盘 -->
+  <!-- 棋盘（弹窗出现时隐藏，避免原生 canvas 层级盖住弹窗） -->
   <view class="board-wrap">
-    <canvas type="2d" id="board" bindtouchstart="onBoardTap"></canvas>
+    <canvas type="2d" id="board" wx:if="{{!showModal}}" bindtouchstart="onBoardTap"></canvas>
+    <view wx:if="{{showModal}}" class="board-placeholder"></view>
   </view>
 
   <!-- 战绩 -->
