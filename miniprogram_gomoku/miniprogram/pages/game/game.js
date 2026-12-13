@@ -34,7 +34,12 @@ Page({
       var canvas = info.node;
       var ctx = canvas.getContext('2d');
       var dpr = wx.getWindowInfo().pixelRatio;
-      var cssSize = info.width; // 由 wxss 决定
+
+      // WXSS 已给 #board 固定正方形尺寸，直接读取其实际 CSS 像素宽度
+      var cssSize = Math.floor(info.width);
+      if (!cssSize || cssSize < 50) cssSize = 300; // 兜底
+
+      // 只设置位图分辨率（物理像素），显示尺寸完全由 WXSS 控制
       canvas.width = cssSize * dpr;
       canvas.height = cssSize * dpr;
       ctx.scale(dpr, dpr);

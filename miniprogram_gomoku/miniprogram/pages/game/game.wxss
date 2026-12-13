@@ -22,7 +22,12 @@
   border-radius: 16rpx;
   box-shadow: 0 8rpx 20rpx rgba(90,60,20,.35);
 }
-#board { width: 100%; }
+#board {
+  display: block;
+  width: 654rpx;      /* 750rpx 屏宽 - 容器左右 padding 64rpx - 棋盘 wrap padding 32rpx */
+  height: 654rpx;     /* 与宽度一致，保证正方形 */
+  margin: 0 auto;
+}
 
 .score-bar {
   margin: 20rpx 8rpx 0; padding: 18rpx 28rpx;
