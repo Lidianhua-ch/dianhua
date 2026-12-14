@@ -22,54 +22,108 @@ Page({
     this.geometry = { padding: 0, cell: 0, px: 0, py: 0 };
     var mode = query.mode || 'local';
     var roomId = query.roomId || '';
-    this.setData({ mode: mode, roomId: roomId });
+    var role = query.role || 'host'; // host | guest
+    this.setData({ mode: mode, roomId: roomId, role: role });
     this._setupCanvas();
 
-    // 联机模式：房主等待好友加入后再开始计时；本地模式立刻开始
     if (mode === 'online') {
-      this.setData({ statusText: '等待好友加入…', timeLeft: this.data.TIME_LIMIT });
-      this._watchRoom();
+      if (role === 'guest') {
+        // 好友加入：调用 joinRoom 云函数
+        this.setData({ statusText: '正在加入房间…', timeLeft: this.data.TIME_LIMIT });
+        this._joinRoom(roomId);
+      } else {
+        // 房主：等待好友加入
+        this.setData({ statusText: '等待好友加入…（房间号 ' + roomId + '）', timeLeft: this.data.TIME_LIMIT });
+        this._watchRoom(roomId);
+      }
     } else {
       this._startTimer();
     }
+  },
+
+  /* ---------- 联机：好友加入房间 ---------- */
+  _joinRoom(roomId) {
+    var self = this;
+    wx.cloud.callFunction({
+      name: 'joinRoom',
+      data: { roomId: roomId }
+    }).then(function (res) {
+      if (!res.result || !res.result.ok) {
+        wx.showModal({
+          title: '加入失败',
+          content: (res.result && res.result.msg) || '房间不存在或已满',
+          showCancel: false,
+          confirmText: '返回',
+          success: function () { wx.navigateBack(); }
+        });
+        return;
+      }
+      // 加入成功，开始对局
+      self._guestJoined = true;
+      self.setData({ statusText: '对局开始，请落子' });
+      self._startTimer();
+      // 启动轮询同步房主落子
+      self._pollRoomState(roomId);
+    }).catch(function () {
+      wx.showToast({ title: '加入失败', icon: 'none' });
+    });
   },
 
   onUnload() {
     this._stopTimer();
     if (this._roomWatch) { this._roomWatch.close(); this._roomWatch = null; }
     if (this._pollTimer) { clearInterval(this._pollTimer); this._pollTimer = null; }
+    if (this._stateTimer) { clearInterval(this._stateTimer); this._stateTimer = null; }
   },
 
-  /* ---------- 联机：监听房间，好友加入后开始计时并同步 ---------- */
-  _watchRoom() {
-    if (!wx.cloud) return;
+  /* ---------- 联机：房主等待好友加入（通过云函数查询） ---------- */
+  _watchRoom(roomId) {
     var self = this;
-    // 先用一次 joinRoom / 直接查房间确认好友是否已加入
-    wx.cloud.database().collection('rooms').where({ roomId: this.data.roomId }).get().then(function (res) {
-      if (!res.data.length) return;
-      var room = res.data[0];
-      if (room.guestOpenid) {
-        // 好友已加入，直接开始
-        self._guestJoined = true;
-        self.setData({ statusText: '对局开始，请落子' });
-        self._startTimer();
-      } else {
-        // 房主等待：轮询房间文档，直到好友加入
-        self.setData({ statusText: '等待好友加入…（房间号 ' + self.data.roomId + '）' });
-        self._pollTimer = setInterval(function () {
-          wx.cloud.database().collection('rooms').doc(room._id).get().then(function (r) {
-            var rm = r.data;
-            if (rm && rm.guestOpenid) {
-              clearInterval(self._pollTimer);
-              self._pollTimer = null;
-              self._guestJoined = true;
-              self.setData({ statusText: '对局开始，请落子' });
-              self._startTimer();
-            }
-          }).catch(function () {});
-        }, 2000);
-      }
-    }).catch(function () {});
+    // 房主等待：轮询调用 joinRoom 云函数查询房间状态（绕过权限）
+    self._pollTimer = setInterval(function () {
+      wx.cloud.callFunction({
+        name: 'joinRoom',
+        data: { roomId: roomId }
+      }).then(function (res) {
+        if (res.result && res.result.ok && res.result.room && res.result.room.guestOpenid) {
+          clearInterval(self._pollTimer);
+          self._pollTimer = null;
+          self._guestJoined = true;
+          self.setData({ statusText: '对局开始，请落子' });
+          self._startTimer();
+          // 房主开始轮询同步好友落子
+          self._pollRoomState(roomId);
+        }
+      }).catch(function () {});
+    }, 2000);
+  },
+
+  /* ---------- 联机：轮询同步双方落子（读房间历史） ---------- */
+  _pollRoomState(roomId) {
+    var self = this;
+    if (self._stateTimer) clearInterval(self._stateTimer);
+    // 每 1.5 秒拉取房间最新状态，同步棋盘
+    self._stateTimer = setInterval(function () {
+      wx.cloud.callFunction({
+        name: 'joinRoom',
+        data: { roomId: roomId }
+      }).then(function (res) {
+        if (!res.result || !res.result.ok || !res.result.room) return;
+        var room = res.result.room;
+        var history = room.history || [];
+        // 如果房间历史长度 > 本地历史长度，说明有新落子
+        if (history.length > self.state.history.length) {
+          // 应用新增的落子（逐个补齐）
+          for (var i = self.state.history.length; i < history.length; i++) {
+            var move = history[i];
+            var next = g.applyMove(self.state, move.r, move.c, move.player);
+            if (next) self.state = next;
+          }
+          self._syncUI();
+          self._draw();
+        }
+      }).catch(function () {});
+    }, 1500);
   },
 
   /* ---------- 每方计时 ---------- */
