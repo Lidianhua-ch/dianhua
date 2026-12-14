@@ -268,7 +268,27 @@ Page({
     this._draw();
   },
 
-  /* ---------- 分享邀请好友 ---------- */
+  /* ---------- 邀请好友：复制房间号 ---------- */
+  onInvite() {
+    if (this.data.mode !== 'online' || !this.data.roomId) {
+      wx.showToast({ title: '当前不在联机对局中', icon: 'none' });
+      return;
+    }
+    var text = '来和我下一盘五子棋！房间号：' + this.data.roomId + '，打开小程序点"加入房间"输入即可。';
+    wx.setClipboardData({
+      data: text,
+      success: () => {
+        wx.showModal({
+          title: '邀请已复制',
+          content: '房间号 ' + this.data.roomId + ' 已复制到剪贴板，去微信粘贴发给好友即可。好友打开本小程序点"加入房间"输入该房间号。',
+          showCancel: false,
+          confirmText: '知道了'
+        });
+      }
+    });
+  },
+
+  /* ---------- 分享（认证通过后自动可用） ---------- */
   onShareAppMessage() {
     return {
       title: '来和我下一盘五子棋（中国风）',
