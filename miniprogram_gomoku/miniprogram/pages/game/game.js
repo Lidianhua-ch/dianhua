@@ -268,12 +268,11 @@ Page({
       wx.showToast({ title: '等待好友加入后才能落子', icon: 'none' });
       return;
     }
-    // 联机模式：房主只能下黑(1)，好友只能下白(2)
+    // 联机模式：房主只能下黑(1)，好友只能下白(2)；非自己回合静默忽略点击
     if (this.data.mode === 'online') {
       var myPlayer = this.data.role === 'host' ? g.BLACK : g.WHITE;
       if (this.state.current !== myPlayer) {
-        wx.showToast({ title: '现在不是你的回合', icon: 'none' });
-        return;
+        return; // 现在是对方回合，静默拦截，不弹提示
       }
     }
     var touch = e.touches[0];
