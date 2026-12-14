@@ -76,13 +76,12 @@ Page({
     if (this._stateTimer) { clearInterval(this._stateTimer); this._stateTimer = null; }
   },
 
-  /* ---------- 联机：房主等待好友加入（通过云函数查询） ---------- */
+  /* ---------- 联机：房主等待好友加入（通过 getRoomState 查询） ---------- */
   _watchRoom(roomId) {
     var self = this;
-    // 房主等待：轮询调用 joinRoom 云函数查询房间状态（绕过权限）
     self._pollTimer = setInterval(function () {
       wx.cloud.callFunction({
-        name: 'joinRoom',
+        name: 'getRoomState',
         data: { roomId: roomId }
       }).then(function (res) {
         if (res.result && res.result.ok && res.result.room && res.result.room.guestOpenid) {
@@ -91,29 +90,25 @@ Page({
           self._guestJoined = true;
           self.setData({ statusText: '对局开始，请落子' });
           self._startTimer();
-          // 房主开始轮询同步好友落子
           self._pollRoomState(roomId);
         }
       }).catch(function () {});
     }, 2000);
   },
 
-  /* ---------- 联机：轮询同步双方落子（读房间历史） ---------- */
+  /* ---------- 联机：轮询同步双方落子（通过 getRoomState 读取） ---------- */
   _pollRoomState(roomId) {
     var self = this;
     if (self._stateTimer) clearInterval(self._stateTimer);
-    // 每 1.5 秒拉取房间最新状态，同步棋盘
     self._stateTimer = setInterval(function () {
       wx.cloud.callFunction({
-        name: 'joinRoom',
+        name: 'getRoomState',
         data: { roomId: roomId }
       }).then(function (res) {
         if (!res.result || !res.result.ok || !res.result.room) return;
         var room = res.result.room;
         var history = room.history || [];
-        // 如果房间历史长度 > 本地历史长度，说明有新落子
         if (history.length > self.state.history.length) {
-          // 应用新增的落子（逐个补齐）
           for (var i = self.state.history.length; i < history.length; i++) {
             var move = history[i];
             var next = g.applyMove(self.state, move.r, move.c, move.player);
