@@ -20,16 +20,56 @@ Page({
   onLoad(query) {
     this.state = g.initialState();
     this.geometry = { padding: 0, cell: 0, px: 0, py: 0 };
-    this.setData({
-      mode: query.mode || 'local',
-      roomId: query.roomId || ''
-    });
+    var mode = query.mode || 'local';
+    var roomId = query.roomId || '';
+    this.setData({ mode: mode, roomId: roomId });
     this._setupCanvas();
-    this._startTimer();
+
+    // 联机模式：房主等待好友加入后再开始计时；本地模式立刻开始
+    if (mode === 'online') {
+      this.setData({ statusText: '等待好友加入…', timeLeft: this.data.TIME_LIMIT });
+      this._watchRoom();
+    } else {
+      this._startTimer();
+    }
   },
 
   onUnload() {
     this._stopTimer();
+    if (this._roomWatch) { this._roomWatch.close(); this._roomWatch = null; }
+    if (this._pollTimer) { clearInterval(this._pollTimer); this._pollTimer = null; }
+  },
+
+  /* ---------- 联机：监听房间，好友加入后开始计时并同步 ---------- */
+  _watchRoom() {
+    if (!wx.cloud) return;
+    var self = this;
+    // 先用一次 joinRoom / 直接查房间确认好友是否已加入
+    wx.cloud.database().collection('rooms').where({ roomId: this.data.roomId }).get().then(function (res) {
+      if (!res.data.length) return;
+      var room = res.data[0];
+      if (room.guestOpenid) {
+        // 好友已加入，直接开始
+        self._guestJoined = true;
+        self.setData({ statusText: '对局开始，请落子' });
+        self._startTimer();
+      } else {
+        // 房主等待：轮询房间文档，直到好友加入
+        self.setData({ statusText: '等待好友加入…（房间号 ' + self.data.roomId + '）' });
+        self._pollTimer = setInterval(function () {
+          wx.cloud.database().collection('rooms').doc(room._id).get().then(function (r) {
+            var rm = r.data;
+            if (rm && rm.guestOpenid) {
+              clearInterval(self._pollTimer);
+              self._pollTimer = null;
+              self._guestJoined = true;
+              self.setData({ statusText: '对局开始，请落子' });
+              self._startTimer();
+            }
+          }).catch(function () {});
+        }, 2000);
+      }
+    }).catch(function () {});
   },
 
   /* ---------- 每方计时 ---------- */
@@ -169,6 +209,11 @@ Page({
   /* ---------- 交互：点击落子 ---------- */
   onBoardTap(e) {
     if (this.state.state !== 'playing') return; // 结束后禁止落子
+    // 联机模式：好友未加入前禁止落子
+    if (this.data.mode === 'online' && !this._guestJoined) {
+      wx.showToast({ title: '等待好友加入后才能落子', icon: 'none' });
+      return;
+    }
     var touch = e.touches[0];
     var px = touch.x; // canvas 坐标系（type=2d 时为相对画布）
     var py = touch.y;
