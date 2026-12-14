@@ -268,6 +268,14 @@ Page({
       wx.showToast({ title: '等待好友加入后才能落子', icon: 'none' });
       return;
     }
+    // 联机模式：房主只能下黑(1)，好友只能下白(2)
+    if (this.data.mode === 'online') {
+      var myPlayer = this.data.role === 'host' ? g.BLACK : g.WHITE;
+      if (this.state.current !== myPlayer) {
+        wx.showToast({ title: '现在不是你的回合', icon: 'none' });
+        return;
+      }
+    }
     var touch = e.touches[0];
     var px = touch.x; // canvas 坐标系（type=2d 时为相对画布）
     var py = touch.y;
