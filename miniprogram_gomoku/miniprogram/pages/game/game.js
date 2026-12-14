@@ -108,6 +108,18 @@ Page({
         if (!res.result || !res.result.ok || !res.result.room) return;
         var room = res.result.room;
         var history = room.history || [];
+
+        // 检测到云端被重置（history 清空且 state=playing）：自动重置本地
+        if (history.length === 0 && self.state.history.length > 0) {
+          self.state = g.initialState();
+          self.setData({ showModal: false });
+          self._syncUI();
+          self._draw();
+          self._startTimer();
+          return;
+        }
+
+        // 正常同步：补齐新增落子
         if (history.length > self.state.history.length) {
           for (var i = self.state.history.length; i < history.length; i++) {
             var move = history[i];
@@ -348,6 +360,14 @@ Page({
     this._startTimer(); // 重开重置计时
     var self = this;
     setTimeout(function () { self._setupCanvas(); }, 50);
+
+    // 联机模式：房主调用 resetRoom 清空云端历史，让对方也能同步重开
+    if (this.data.mode === 'online') {
+      wx.cloud.callFunction({
+        name: 'resetRoom',
+        data: { roomId: this.data.roomId }
+      }).catch(function () {});
+    }
   },
 
   /* ---------- 联机同步（云开发） ---------- */
