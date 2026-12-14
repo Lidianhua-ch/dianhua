@@ -109,10 +109,30 @@ Page({
         var room = res.result.room;
         var history = room.history || [];
 
-        // 检测到云端被重置（history 清空且 state=playing）：自动重置本地
+        // 检测到再来一局邀请：非房主显示询问弹窗
+        if (room.rematchRequest && self.data.role !== 'host' && !self._rematchPromptShown) {
+          self._rematchPromptShown = true;
+          wx.showModal({
+            title: '再来一局',
+            content: '对方邀请你再来一局，是否同意？',
+            confirmText: '同意',
+            cancelText: '拒绝',
+            success: function (m) {
+              if (m.confirm) {
+                wx.cloud.callFunction({
+                  name: 'resetRoom',
+                  data: { roomId: roomId, action: 'accept' }
+                }).catch(function () {});
+              }
+            }
+          });
+        }
+
+        // 检测到双方已确认（history 被云端清空）：自动重置本地
         if (history.length === 0 && self.state.history.length > 0) {
           self.state = g.initialState();
           self.setData({ showModal: false });
+          self._rematchPromptShown = false;
           self._syncUI();
           self._draw();
           self._startTimer();
@@ -354,20 +374,35 @@ Page({
   },
 
   onRestart() {
-    this.state = g.initialState();
-    this.setData({ showModal: false });
-    this._syncUI();
-    this._startTimer(); // 重开重置计时
-    var self = this;
-    setTimeout(function () { self._setupCanvas(); }, 50);
-
-    // 联机模式：房主调用 resetRoom 清空云端历史，让对方也能同步重开
-    if (this.data.mode === 'online') {
-      wx.cloud.callFunction({
-        name: 'resetRoom',
-        data: { roomId: this.data.roomId }
-      }).catch(function () {});
+    // 本地模式：直接重置
+    if (this.data.mode !== 'online') {
+      this.state = g.initialState();
+      this.setData({ showModal: false });
+      this._syncUI();
+      this._startTimer();
+      var self = this;
+      setTimeout(function () { self._setupCanvas(); }, 50);
+      return;
     }
+
+    // 联机模式：房主发出来一局邀请
+    wx.cloud.callFunction({
+      name: 'resetRoom',
+      data: { roomId: this.data.roomId, action: 'request' }
+    }).then(() => {
+      this.setData({ showModal: false });
+      wx.showToast({ title: '已邀请对方再来一局', icon: 'none' });
+    }).catch(() => {
+      wx.showToast({ title: '邀请失败', icon: 'none' });
+    });
+  },
+
+  // 对方同意再来一局
+  onAcceptRematch() {
+    wx.cloud.callFunction({
+      name: 'resetRoom',
+      data: { roomId: this.data.roomId, action: 'accept' }
+    }).catch(() => {});
   },
 
   /* ---------- 联机同步（云开发） ---------- */
